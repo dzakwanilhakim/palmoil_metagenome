@@ -358,7 +358,8 @@ list(
                                       gold_rarefied_species_16s,
                                       selected_gold_matrix_its$species,
                                       gold_universe_lookup_its,
-                                      gold_rarefied_species_its),
+                                      gold_rarefied_species_its,
+                                      style = plot_style),
              format = "file"),
   tar_target(dashboard_pcoa,
              build_pcoa_plots(gold_rarefied_species_16s, gold_universe_lookup_16s,
@@ -410,7 +411,7 @@ list(
   tar_target(gold_count_tables,
              build_gold_count_tables(gold_universe_lookup_16s,
                                      gold_universe_lookup_its,
-                                     combined_kebun),
+                                     combined_kebun, style = plot_style),
              format = "file"),
 
   # ---- Goal A/B/C/D alpha report tree (synchronized, Shannon-only) ---------
@@ -432,13 +433,17 @@ list(
 
   # ---- Goal B/D relative abundance stacked bars (synchronized) -------------
   #   species is the base rank; genus/phylum roll up from it.
+  # Product membership feeds stacked bars and the specific ANCOM-BC2 branch.
+  tar_target(microbes_file, "config/microbes.yaml", format = "file"),
+  tar_target(microbes_mapping, load_microbes_mapping(microbes_file)),
   tar_target(gold_relabund_tree,
              build_gold_relabund_tree(gold_rarefied_species_16s, gold_universe_lookup_16s,
                                       gold_processed_matrix_16s_species,
                                       gold_rarefied_species_its, gold_universe_lookup_its,
                                       gold_processed_matrix_its_species,
                                       plot_style,
-                                      combined_kebun = combined_kebun),
+                                      combined_kebun = combined_kebun,
+                                      microbes = microbes_mapping),
              format = "file"),
 
   # ---- Temporal DA (ANCOM-BC2): per kebun + pooled cohort -----------------
@@ -455,6 +460,20 @@ list(
                                     analysis_thresholds, plot_style,
                                     combined_kebun = combined_kebun)),
   tar_target(gold_temporal_da_files, gold_temporal_da$files, format = "file"),
+
+  # ---- Specific ANCOM-BC2: filter raw counts to configured microbes first ---
+  tar_target(gold_temporal_da_specific,
+             build_gold_temporal_da_specific(gold_processed_matrix_16s_genus,
+                                             gold_processed_matrix_16s_species,
+                                             gold_universe_lookup_16s,
+                                             gold_processed_matrix_its_genus,
+                                             gold_processed_matrix_its_species,
+                                             gold_universe_lookup_its,
+                                             analysis_thresholds, plot_style,
+                                             combined_kebun = combined_kebun,
+                                             microbes = microbes_mapping)),
+  tar_target(gold_temporal_da_specific_files, gold_temporal_da_specific$files,
+             format = "file"),
 
   # ---- FAPROTAX functional inference: per kebun + pooled 16S cohort --------
   # FAPROTAX maps prokaryotic taxa, so this branch consumes 16S species only.

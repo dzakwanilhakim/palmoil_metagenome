@@ -50,19 +50,20 @@ plot_beta_dendrogram <- function(rarefied_mat, universe_lookup, marker, stage,
   cols <- pal[as.character(waktu)]; cols[is.na(cols)] <- "grey50"
 
   bs <- style$base_size %||% 14
-  grDevices::png(out_path, width = max(1400, 34 * length(lab_ids)),
-                 height = 1000, res = 150)
-  op <- graphics::par(mar = c(16, 4, 3, 1), cex.main = bs / 11, font.main = 2)
-  dend <- stats::as.dendrogram(hc)
-  plot(dend,
-       main = paste0(marker, "_", stage, " — Bray-Curtis dendrogram (Ward.D2)"),
-       ylab = "Ward.D2 distance", xlab = "", leaflab = "none")
-  graphics::mtext(side = 1, at = seq_along(lab_ids), text = nama,
-                  col = cols, las = 2, line = .5, cex = bs / 26, font = 2)
-  present <- intersect(names(pal), sort(unique(waktu)))
-  graphics::legend("topright", legend = present, fill = pal[present], bty = "n",
-                   cex = bs / 16, title = "Waktu")
-  graphics::par(op); grDevices::dev.off()
+  save_base_plot_png(out_path, width = (max(1400, 34 * length(lab_ids))) / 150,
+                     height = 1000 / 150, style = style, draw = function() {
+    op <- graphics::par(mar = c(16, 4, 3, 1), cex.main = bs / 11, font.main = 2)
+    dend <- stats::as.dendrogram(hc)
+    plot(dend,
+         main = paste0(marker, "_", stage, " — Bray-Curtis dendrogram (Ward.D2)"),
+         ylab = "Ward.D2 distance", xlab = "", leaflab = "none")
+    graphics::mtext(side = 1, at = seq_along(lab_ids), text = nama,
+                    col = cols, las = 2, line = .5, cex = bs / 26, font = 2)
+    present <- intersect(names(pal), sort(unique(waktu)))
+    graphics::legend("topright", legend = present, fill = pal[present], bty = "n",
+                     cex = bs / 16, title = "Waktu")
+    graphics::par(op)
+  })
   message("  Wrote ", out_path)
   out_path
 }

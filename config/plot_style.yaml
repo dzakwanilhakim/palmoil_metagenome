@@ -5,7 +5,12 @@
 base_size: 15
 bold_titles: true
 bold_axis_text: true
+# All plots: lossless PNGs at 600 DPI, rendered at their full figure size.
+# No PDF/JPG sidecars are created. Increase dpi here for larger pixel counts.
+export:
+  dpi: 600
+  background: white
 # Stacked bar charts: select this many named taxa independently at each rank
 # (phylum / genus / species), ranked by summed group mean relative abundance;
 # the rest go to "Other". A list makes one chart per value, e.g. [50, 100].
-stackbar_top_n: [100]
+stackbar_top_n: [200]

@@ -65,7 +65,7 @@ build_qc_status_pie <- function(gold_qc_16s, gold_qc_its, style = load_plot_styl
                    axis.ticks = ggplot2::element_blank(),
                    panel.grid = ggplot2::element_blank())
 
-  ggplot2::ggsave(out_path, p, width = 9, height = 7, dpi = 200)
+  save_plot_png(out_path, p, width = 9, height = 7, style = style)
   message("Wrote ", out_path)
   out_path
 }
@@ -135,7 +135,7 @@ build_prepost_depth_plot <- function(gold_qc_16s, gold_qc_its,
                   x = NULL, y = "Depth (log scale)") +
     gold_plot_theme(style)
 
-  ggplot2::ggsave(out_path, p, width = 9, height = 7, dpi = 200)
+  save_plot_png(out_path, p, width = 9, height = 7, style = style)
   message("Wrote ", out_path)
   out_path
 }
@@ -154,7 +154,8 @@ build_prepost_depth_plot <- function(gold_qc_16s, gold_qc_its,
 # ----------------------------------------------------------------------------
 plot_rarefaction_curve <- function(gold_matrix_species, universe_lookup,
                                    rarefied_universe, marker, stage,
-                                   out_dir = DASHBOARD_DIR, target_points = 300) {
+                                   out_dir = DASHBOARD_DIR, target_points = 300,
+                                   style = load_plot_style()) {
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   out_path <- file.path(out_dir,
     paste0("rarefaction_", tolower(marker), "_", tolower(stage), ".png"))
@@ -176,12 +177,13 @@ plot_rarefaction_curve <- function(gold_matrix_species, universe_lookup,
     unique(rowSums(rarefied_universe))[1] else min(rowSums(sub))
   step <- max(200, floor(max(rowSums(sub)) / target_points))
 
-  grDevices::png(out_path, width = 1400, height = 900, res = 150)
-  vegan::rarecurve(sub, step = step, label = FALSE, col = "#3D8C8C",
-                   xlab = "Sequencing depth", ylab = "Observed species",
-                   main = paste0(marker, "_", stage, " — rarefaction curve"))
-  graphics::abline(v = rdepth, lty = 2, col = "firebrick", lwd = 2)
-  grDevices::dev.off()
+  save_base_plot_png(out_path, width = 1400 / 150,
+                     height = 900 / 150, style = style, draw = function() {
+    vegan::rarecurve(sub, step = step, label = FALSE, col = "#3D8C8C",
+                     xlab = "Sequencing depth", ylab = "Observed species",
+                     main = paste0(marker, "_", stage, " — rarefaction curve"))
+    graphics::abline(v = rdepth, lty = 2, col = "firebrick", lwd = 2)
+  })
   message("  Wrote ", out_path, " (rarefy depth line at ",
           format(rdepth, big.mark = ","), ", step=", step, ")")
   out_path
@@ -192,14 +194,15 @@ build_rarefaction_curves <- function(gold_matrix_16s_species,
                                      gold_rarefied_species_16s,
                                      gold_matrix_its_species,
                                      gold_universe_lookup_its,
-                                     gold_rarefied_species_its) {
+                                     gold_rarefied_species_its,
+                                     style = load_plot_style()) {
   written <- c(
     purrr::map_chr(names(gold_rarefied_species_16s), ~ plot_rarefaction_curve(
       gold_matrix_16s_species, gold_universe_lookup_16s,
-      gold_rarefied_species_16s[[.x]], "16S", .x)),
+      gold_rarefied_species_16s[[.x]], "16S", .x, style = style)),
     purrr::map_chr(names(gold_rarefied_species_its), ~ plot_rarefaction_curve(
       gold_matrix_its_species, gold_universe_lookup_its,
-      gold_rarefied_species_its[[.x]], "ITS", .x)))
+      gold_rarefied_species_its[[.x]], "ITS", .x, style = style)))
   written[!is.na(written)]
 }
 
@@ -242,7 +245,7 @@ plot_pcoa_universe <- function(rarefied_mat, universe_lookup, marker, stage,
       y = paste0("PCoA Axis 2 (", ve[2], "%)")) +
     gold_plot_theme(style)
 
-  ggplot2::ggsave(out_path, p, width = 8, height = 6.5, dpi = 200)
+  save_plot_png(out_path, p, width = 8, height = 6.5, style = style)
   message("  Wrote ", out_path)
   out_path
 }
@@ -297,7 +300,7 @@ build_shannon_dashboard_barplot <- function(alpha_shannon, style = load_plot_sty
                   x = "Waktu", y = "Shannon index", fill = "Kode Pupuk") +
     gold_plot_theme(style)
 
-  ggplot2::ggsave(out_path, p, width = 13, height = 6, dpi = 200)
+  save_plot_png(out_path, p, width = 13, height = 6, style = style)
   message("Wrote ", out_path)
   out_path
 }

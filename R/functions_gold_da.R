@@ -192,9 +192,9 @@ plot_da_dumbbell <- function(da_rows, marker, stage, rank, case_label,
     gold_plot_theme(style) +
     ggplot2::theme(legend.position = "bottom")
 
-  ggplot2::ggsave(out_path, p, width = 9,
+  save_plot_png(out_path, p, width = 9,
                   height = max(4, 0.35 * dplyr::n_distinct(d$label) + 2),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   message("  Wrote ", out_path)
   out_path
 }

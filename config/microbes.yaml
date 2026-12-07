@@ -1,0 +1,33 @@
+# Biofertilizer product membership, keyed by taxon (PH codes are product IDs).
+# Genus matches are exact. Named Species entries match exactly.
+# Species entries ending in "sp." apply to every species in that genus.
+# Exact and genus-wide Species matches are combined without duplicate PH codes.
+
+Genus:
+  Aeromonas: [PH3]
+  Aspergillus: [PH2, PH3]
+  Azospirillum: [PH1, PH3, PH5]
+  Azotobacter: [PH1, PH3, PH5]
+  Bacillus: [PH1, PH4, PH5]
+  Paenibacillus: [PH2]
+  Pantoea: [PH2]
+  Penicillium: [PH2]
+  Pseudomonas: [PH1, PH5]
+  Streptomyces: [PH2]
+
+Species:
+  Aeromonas punctata: [PH3]
+  Aspergillus niger: [PH2, PH3]
+  Azospirillum sp.: [PH1, PH3, PH5]
+  Azotobacter sp.: [PH1, PH3, PH5]
+  Bacillus amyloliquefaciens: [PH4]
+  Bacillus licheniformis: [PH4]
+  Bacillus pumilus: [PH4]
+  Bacillus sp.: [PH1, PH5]
+  Bacillus subtilis: [PH4]
+  Paenibacillus polymyxa: [PH2]
+  Pantoea sp.: [PH2]
+  Penicillium sp.: [PH2]
+  Pseudomonas sp.: [PH1, PH5]
+  Streptomyces pseudogriseolus: [PH2]
+  Streptomyces sp.: [PH2]

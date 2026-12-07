@@ -133,7 +133,8 @@ build_gold_relabund_tree <- function(gold_rarefied_species_16s, gold_universe_lo
                                      gold_rarefied_species_its, gold_universe_lookup_its,
                                      gold_processed_matrix_its_species,
                                      style = load_plot_style(), root = "Results",
-                                     top_ns = NULL, combined_kebun = NULL) {
+                                     top_ns = NULL, combined_kebun = NULL,
+                                     microbes = load_microbes_mapping()) {
   top_ns <- as.integer(unlist(top_ns %||% style$stackbar_top_n %||% 100L))
   written <- character(0)
 
@@ -172,7 +173,7 @@ build_gold_relabund_tree <- function(gold_rarefied_species_16s, gold_universe_lo
                                   " (Top ", tn, ")"),
                    out_path = file.path(leaf,
                      paste0("stackbar_", rank, "_top", tn, "_", fld, ".png")),
-                   all_ferts = field_ferts, style = style)
+                   all_ferts = field_ferts, style = style, microbes = microbes)
             if (!is.na(w)) written <<- c(written, w)
           }
           full <- mean_relabund_gold(lf, rank, full = TRUE)
@@ -190,7 +191,7 @@ build_gold_relabund_tree <- function(gold_rarefied_species_16s, gold_universe_lo
                                 " (Top ", tn, ")"),
                  out_path = file.path(leafD,
                    paste0("stackbar_", rank, "_top", tn, "_pooled.png")),
-                 all_ferts = all_ferts, style = style)
+                 all_ferts = all_ferts, style = style, microbes = microbes)
           if (!is.na(wD)) written <<- c(written, wD)
         }
         fullD <- mean_relabund_gold(long, rank, full = TRUE)

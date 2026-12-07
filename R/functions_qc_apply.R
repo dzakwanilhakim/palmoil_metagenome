@@ -257,7 +257,7 @@ plot_postqc_boxplot <- function(depth_tbl,
                    panel.grid.major.x = ggplot2::element_blank(),
                    plot.title = ggplot2::element_text(face = "bold"),
                    plot.subtitle = ggplot2::element_text(colour="grey40", size=10))
-  ggplot2::ggsave(out_path, p, width = 7.5, height = 5.5, dpi = 300)
+  save_plot_png(out_path, p, width = 7.5, height = 5.5)
   message("Wrote ", out_path)
   out_path
 }
@@ -312,16 +312,17 @@ plot_postqc_rarefaction <- function(thresholded_long, thresholds, marker,
   rdepth <- th$rarefy_depth
   if (is.null(rdepth) || is.na(rdepth)) rdepth <- min(rowSums(m))
 
-  grDevices::png(out_path, width = 1400, height = 900, res = 150)
-  vegan::rarecurve(m, step = step, label = FALSE, col = cols,
-                   xlab = "Sequencing depth", ylab = "Observed genera",
-                   main = paste0("Post-QC rarefaction - ", marker))
-  graphics::abline(v = rdepth, lty = 2, col = "firebrick", lwd = 2)
-  graphics::legend("bottomright",
-                   legend = levels(factor(stage_of$stage)),
-                   col = seq_along(levels(factor(stage_of$stage))),
-                   lty = 1, bty = "n")
-  grDevices::dev.off()
+  save_base_plot_png(out_path, width = 1400 / 150,
+                     height = 900 / 150, draw = function() {
+    vegan::rarecurve(m, step = step, label = FALSE, col = cols,
+                     xlab = "Sequencing depth", ylab = "Observed genera",
+                     main = paste0("Post-QC rarefaction - ", marker))
+    graphics::abline(v = rdepth, lty = 2, col = "firebrick", lwd = 2)
+    graphics::legend("bottomright",
+                     legend = levels(factor(stage_of$stage)),
+                     col = seq_along(levels(factor(stage_of$stage))),
+                     lty = 1, bty = "n")
+  })
   message("Wrote ", out_path, "  (rarefy depth line at ", format(rdepth, big.mark=","), ")")
   out_path
 }

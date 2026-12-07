@@ -172,8 +172,7 @@ plot_goalA_field <- function(d, pal, title, out_path, min_n = MIN_N,
   if (!is.null(y_limits)) p <- p + ggplot2::coord_cartesian(ylim = y_limits)
 
   n_tp <- dplyr::n_distinct(al$timepoint)
-  ggplot2::ggsave(out_path, p, width = max(7, 3.2*n_tp), height = 8, dpi = 200,
-                  limitsize = FALSE)
+  save_plot_png(out_path, p, width = max(7, 3.2*n_tp), height = 8, limitsize = FALSE, style = style)
   out_path
 }
 
@@ -213,10 +212,9 @@ plot_trajectory_metric <- function(d, metric, pal, title, out_path,
 
   combined <- p / grob + patchwork::plot_layout(heights = c(3, 1.4))
   nf <- if (facet_field) dplyr::n_distinct(d$field) else 1
-  ggplot2::ggsave(out_path, combined,
+  save_plot_png(out_path, combined,
                   width = max(7, 2.4*ceiling(sqrt(nf))),
-                  height = max(7, 2.2*ceiling(sqrt(nf)) + 2), dpi = 200,
-                  limitsize = FALSE)
+                  height = max(7, 2.2*ceiling(sqrt(nf)) + 2), limitsize = FALSE, style = style)
   out_path
 }
 
@@ -269,7 +267,7 @@ plot_goalC_pooled <- function(d, pal, title, out_path, min_n = MIN_N,
         axis.text.x=ggplot2::element_text(angle=45, hjust=1))
   if (!is.null(y_limits)) p <- p + ggplot2::coord_cartesian(ylim = y_limits)
 
-  ggplot2::ggsave(out_path, p, width=9, height=8, dpi=200)
+  save_plot_png(out_path, p, width=9, height=8, style = style)
   out_path
 }
 
@@ -298,7 +296,7 @@ plot_goalD_pooled <- function(d, metric, pal, title, out_path, min_n = MIN_N,
   tbl <- pvalue_transition_table(d, metric, min_n)
   grob <- pvalue_table_grob(tbl, paste0("Raw Wilcoxon p (pooled) — ", metric))
   combined <- p / grob + patchwork::plot_layout(heights = c(3, 1.4))
-  ggplot2::ggsave(out_path, combined, width=8, height=8, dpi=200)
+  save_plot_png(out_path, combined, width=8, height=8, style = style)
   out_path
 }
 

@@ -151,7 +151,7 @@ plot_depth_boxplot <- function(depth_tbl,
     p <- p + ggplot2::labs(caption = paste0(n_zero,
               " zero-depth sample(s) omitted from log plot (will be dropped)."))
 
-  ggplot2::ggsave(out_path, p, width = 7.5, height = 5.5, dpi = 300)
+  save_plot_png(out_path, p, width = 7.5, height = 5.5)
   message("Wrote ", out_path, if (n_zero) paste0(" (", n_zero, " zero-depth omitted)"))
   out_path
 }
@@ -222,14 +222,15 @@ plot_rarefaction <- function(filtered_long, marker,
 
   if (is.null(max_depth)) max_depth <- max(rowSums(m))
 
-  grDevices::png(out_path, width = 1400, height = 900, res = 150)
-  vegan::rarecurve(m, step = step, label = FALSE, col = cols,
-                   xlab = "Sequencing depth", ylab = "Observed genera",
-                   main = paste0("Pre-QC rarefaction — ", marker),
-                   xlim = c(0, max_depth))
-  graphics::legend("bottomright", legend = levels(factor(stage_of$stage)),
-                   col = seq_along(levels(factor(stage_of$stage))), lty = 1, bty = "n")
-  grDevices::dev.off()
+  save_base_plot_png(out_path, width = 1400 / 150,
+                     height = 900 / 150, draw = function() {
+    vegan::rarecurve(m, step = step, label = FALSE, col = cols,
+                     xlab = "Sequencing depth", ylab = "Observed genera",
+                     main = paste0("Pre-QC rarefaction — ", marker),
+                     xlim = c(0, max_depth))
+    graphics::legend("bottomright", legend = levels(factor(stage_of$stage)),
+                     col = seq_along(levels(factor(stage_of$stage))), lty = 1, bty = "n")
+  })
   message("Wrote ", out_path)
   out_path
 }

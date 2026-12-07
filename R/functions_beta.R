@@ -84,10 +84,9 @@ plot_ordination <- function(beta, meta, color_var, shape_var = NULL,
                                  scales = "free")
 
   nf <- if (!is.null(facet_var)) dplyr::n_distinct(df[[facet_var]]) else 1
-  ggplot2::ggsave(out_path, p,
+  save_plot_png(out_path, p,
                   width = max(7, 2.4*ceiling(sqrt(nf))),
-                  height = max(5.5, 2.2*ceiling(sqrt(nf))), dpi = 200,
-                  limitsize = FALSE)
+                  height = max(5.5, 2.2*ceiling(sqrt(nf))), limitsize = FALSE)
   out_path
 }
 
@@ -104,17 +103,18 @@ plot_dendrogram <- function(beta, meta, group_var, pal, title, out_path) {
   cols <- pal[as.character(grp)]; cols[is.na(cols)] <- "grey50"
   lab_text <- paste0(lab_ids, " (", tp, ")")
 
-  grDevices::png(out_path, width = max(1200, 32 * length(lab_ids)),
-                 height = 850, res = 150)
-  op <- graphics::par(mar = c(10, 4, 3, 1))
-  dend <- stats::as.dendrogram(hc)
-  # leaflab="none" removes base black labels (the bug source)
-  plot(dend, main = title, ylab = "Ward.D2 distance", xlab = "",
-       leaflab = "none")
-  graphics::mtext(side = 1, at = seq_along(lab_ids), text = lab_text,
-                  col = cols, las = 2, line = .5, cex = .6)
-  graphics::legend("topright", legend = names(pal), fill = pal, bty = "n", cex = .8)
-  graphics::par(op); grDevices::dev.off()
+  save_base_plot_png(out_path, width = (max(1200, 32 * length(lab_ids))) / 150,
+                     height = 850 / 150, draw = function() {
+    op <- graphics::par(mar = c(10, 4, 3, 1))
+    dend <- stats::as.dendrogram(hc)
+    # leaflab="none" removes base black labels (the bug source)
+    plot(dend, main = title, ylab = "Ward.D2 distance", xlab = "",
+         leaflab = "none")
+    graphics::mtext(side = 1, at = seq_along(lab_ids), text = lab_text,
+                    col = cols, las = 2, line = .5, cex = .6)
+    graphics::legend("topright", legend = names(pal), fill = pal, bty = "n", cex = .8)
+    graphics::par(op)
+  })
   out_path
 }
 

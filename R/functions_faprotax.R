@@ -343,9 +343,9 @@ plot_faprotax_dumbbell <- function(result, cutoff, max_functions,
       ggplot2::theme(legend.position = "bottom", plot.title.position = "plot")
   }
 
-  ggplot2::ggsave(out_path, p, width = 10,
+  save_plot_png(out_path, p, width = 10,
                   height = max(5, min(13, 0.38 * max(1, nrow(sig)) + 3)),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 
@@ -441,7 +441,7 @@ plot_faprotax_dumbbell <- function(result, cutoff, max_functions,
     ggplot2::theme(axis.text = ggplot2::element_blank(),
                    axis.ticks = ggplot2::element_blank(),
                    panel.grid = ggplot2::element_blank())
-  ggplot2::ggsave(out_path, p, width = width, height = height, dpi = 200)
+  save_plot_png(out_path, p, width = width, height = height, style = style)
   out_path
 }
 
@@ -521,10 +521,10 @@ plot_faprotax_effect_heatmap <- function(results, max_functions, cutoff,
                    panel.grid = ggplot2::element_blank(),
                    legend.position = "right")
 
-  ggplot2::ggsave(out_path, p,
+  save_plot_png(out_path, p,
                   width = max(11, 1.1 * nrow(pair_meta) + 5),
                   height = max(7, 0.34 * length(selected) + 3.5),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 
@@ -591,10 +591,10 @@ plot_faprotax_trajectories <- function(scores, lookup, functions, valid_fields,
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 
-  ggplot2::ggsave(out_path, p,
+  save_plot_png(out_path, p,
                   width = max(11, 2.2 * length(valid_fields) + 4),
                   height = max(7, 1.65 * length(functions) + 3),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 
@@ -736,9 +736,9 @@ plot_faprotax_coverage <- function(coverage, style = load_plot_style(), out_path
     gold_plot_theme(style) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
-  ggplot2::ggsave(out_path, p, width = 14,
+  save_plot_png(out_path, p, width = 14,
                   height = max(6, 3.2 * length(unique(coverage$stage)) + 2),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 

@@ -46,7 +46,7 @@ field_count_grid <- function(master_samples, marker, stage, field) {
 
 # render one styled table as a PNG using pure ggplot2 (no V8/browser needed).
 # red bold font where value == 0; dark blue otherwise. Header + title.
-render_count_png <- function(grid, title, subtitle, out_path) {
+render_count_png <- function(grid, title, subtitle, out_path, style = NULL) {
   dir.create(dirname(out_path), showWarnings = FALSE, recursive = TRUE)
 
   ferts <- grid$fertilizer
@@ -78,9 +78,9 @@ render_count_png <- function(grid, title, subtitle, out_path) {
       plot.title = ggplot2::element_text(face = "bold", size = 13),
       plot.subtitle = ggplot2::element_text(colour = "grey40", size = 9))
 
-  ggplot2::ggsave(out_path, p,
+  save_plot_png(out_path, p,
                   width = 1.0 + 0.7 * ncol,
-                  height = 1.4 + 0.45 * nrow, dpi = 200, limitsize = FALSE)
+                  height = 1.4 + 0.45 * nrow, limitsize = FALSE, style = style)
   out_path
 }
 

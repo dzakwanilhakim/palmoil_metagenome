@@ -54,8 +54,8 @@ plot_snapshot_box <- function(alpha_df, marker, goal,
 
   n_panel <- dplyr::n_distinct(al$panel)
   out <- file.path(out_dir, paste0("alpha_box_goal", goal, "_", tolower(marker), ".png"))
-  ggplot2::ggsave(out, p, width = max(7, 1.6 * n_panel), height = 8,
-                  dpi = 200, limitsize = FALSE)
+  save_plot_png(out, p, width = max(7, 1.6 * n_panel), height = 8,
+                  limitsize = FALSE)
   message("Wrote ", out); out
 }
 
@@ -103,9 +103,9 @@ plot_trajectory <- function(alpha_df, marker, goal, metric,
   n_field <- dplyr::n_distinct(d$field)
   out <- file.path(out_dir,
     paste0("alpha_traj_goal", goal, "_", tolower(metric), "_", tolower(marker), ".png"))
-  ggplot2::ggsave(out, p, width = max(7, 2.2 * ceiling(sqrt(n_field))),
+  save_plot_png(out, p, width = max(7, 2.2 * ceiling(sqrt(n_field))),
                   height = max(5, 2.0 * ceiling(sqrt(n_field))),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE)
   message("Wrote ", out); out
 }
 

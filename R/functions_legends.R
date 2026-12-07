@@ -78,8 +78,8 @@ suppressPackageStartupMessages({ library(tidyverse) })
     ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"),
                    plot.background = ggplot2::element_rect(fill = "white", colour = NA),
                    plot.margin = ggplot2::margin(10, 14, 10, 14))
-  ggplot2::ggsave(out_path, p, width = 0.088 * total_w + 0.5,
-                  height = 0.19 * (header_h + sum(row_h)) + 0.9, dpi = 200)
+  save_plot_png(out_path, p, width = 0.088 * total_w + 0.5,
+                  height = 0.19 * (header_h + sum(row_h)) + 0.9, style = style)
   out_path
 }
 
@@ -98,7 +98,7 @@ suppressPackageStartupMessages({ library(tidyverse) })
     ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"),
                    plot.background = ggplot2::element_rect(fill = "white", colour = NA),
                    plot.margin = ggplot2::margin(10, 14, 10, 14))
-  ggplot2::ggsave(out_path, p, width = 7, height = 2.4, dpi = 200)
+  save_plot_png(out_path, p, width = 7, height = 2.4, style = style)
   out_path
 }
 
@@ -123,6 +123,7 @@ FIGURE_LEGENDS <- list(
   "Goal A - one kebun, one timepoint (`Goal_A_Intra_Snapshot/{kebun}`)" = c(
     "`alpha_box_*.png` - Alpha diversity (Observed richness, Pielou evenness, Shannon) per treatment at one timepoint; boxes = median and interquartile range, points = samples. Kruskal-Wallis / Wilcoxon where a group has n >= 2; markers use raw p, CSVs carry raw and BH-adjusted p."),
   "Goal B - one kebun over time (`Goal_B_Intra_Longitudinal/{kebun}`)" = c(
+    "Genus/species stacked-bar legend suffixes such as (PH1, PH4, PH5) identify products listing that taxon in config/microbes.yaml. Named species match exactly; an entry ending in sp. applies to every species in its genus. Product codes from both matches are combined; abundances and Top-N selection are unaffected.",
     "`alpha_traj_*.png` - Alpha diversity per treatment across timepoints.",
     "`beta_ord_*.png` - Ordination of beta diversity (Aitchison, Bray-Curtis or Jaccard as named in the file); colours = timepoint; PERMANOVA in the CSVs.",
     "`beta_dendro_*.png` - Ward.D2 hierarchical clustering of samples on the same distance.",
@@ -137,6 +138,9 @@ FIGURE_LEGENDS <- list(
     "`Pooled/` - Additional temporal analyses pooling original kebun within each cohort (16S_TM, 16S_Nursery, ITS_TM), with individual biological samples retained and fertilizers pooled. If da.fields is set, the pool uses the union of those groups' original member kebun. The existing per-kebun model and test settings are applied to the pooled samples.",
     "`{Tx}_vs_{Ty}/{rank}/dumbbell.png` - Taxa whose abundance differs between two timepoints (BH q < 0.05, passing the pseudo-count sensitivity check); grey dot = 0, coloured dot = bias-corrected log fold change (positive = higher at the later timepoint). Pairs are consecutive (T0 vs T1, T1 vs T2, ...) plus first vs last timepoint (e.g. T0 vs T3).",
     "`Trajectory_{T0}_to_{Tn}/{rank}/trajectory.png` - Log fold change of each taxon versus the first timepoint (0 = no change) for the top 20 taxa. Significant global results rank first, then significant comparisons versus the first timepoint, then maximum absolute log fold change; nonsignificant taxa can fill remaining slots. Lines = taxa (labelled at the right); point fill = timepoint; large point = significant versus the first timepoint (BH q < 0.05, with the configured pseudo-count sensitivity check); small point = not significant; reference point = baseline."),
+  "Specific ANCOM-BC2 (`Differential_Abundance_Temporal_Specific/{kebun}`)" = c(
+    "Same plot conventions as temporal ANCOM-BC2, with models refitted after raw processed counts are restricted to config/microbes.yaml matches. Genus matching is exact; species matching combines exact names with genus-wide sp. entries. Original, combined, and Pooled kebun outputs are included. Samples with zero matching counts are omitted; skip statuses record insufficient replication or taxa. Effect estimates and BH q-values are computed within the restricted models.",
+    "`Results/analysis/da_specific_taxa.csv` and `da_specific_samples.csv` document matched taxa, product codes, and target-read counts before model fitting."),
   "FAPROTAX functional profiles (`Functional_FAPROTAX`, 16S only)" = c(
     "`Pooled/` - Additional temporal tests, heatmap, trajectories, and annotation coverage pooling original kebun within each 16S cohort; samples are counted once, with fertilizers pooled. ITS fungi are outside the FAPROTAX database scope.",
     "Functions are predicted from taxon names (FAPROTAX 1.2.12) and are putative. Clinical/host-associated groups (human pathogens, human/mammal gut, animal parasites) are excluded from every Top-N plot.",

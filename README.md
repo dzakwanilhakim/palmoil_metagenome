@@ -78,6 +78,54 @@ targets::tar_make()        # build everything (only stale targets rebuild)
 targets::tar_visnetwork()  # view the dependency graph
 ```
 
+All plotting functions export lossless PNG images using the shared settings
+in `config/plot_style.yaml`:
+
+```yaml
+export:
+  dpi: 600
+  background: white
+```
+
+The DPI applies to stacked bars, alpha/beta diversity, ANCOM-BC2, FAPROTAX,
+count tables, legends, rarefaction curves, dendrograms, and the older network
+plotting functions. No PDF copies are created. Figure dimensions remain in
+inches: a 12 by 8 inch figure at 600 DPI produces 7200 by 4800 pixels.
+Increase `export.dpi` for more pixels; images use more memory and disk space
+as resolution increases. Fonts and labels retain their physical sizes.
+
+Genus and species stacked-bar legends also annotate product membership from
+`config/microbes.yaml`. The configuration maps taxon names to product codes:
+
+```yaml
+Genus:
+  Azotobacter: [PH1, PH3, PH5]
+  Bacillus: [PH1, PH4, PH5]
+Species:
+  Aspergillus niger: [PH2, PH3]
+  Azotobacter sp.: [PH1, PH3, PH5]
+```
+
+For example, labels become `Bacillus (PH1, PH4, PH5)` and
+`Aspergillus niger (PH2, PH3)`. A species entry ending in `sp.` applies to all
+species in that genus: both `Azotobacter vinelandii` and
+`Azotobacter chroococcum` receive `(PH1, PH3, PH5)`. Exact matches and `sp.`
+matches are combined, so `Bacillus subtilis` receives `(PH1, PH4, PH5)`, while
+`Bacillus cereus` receives `(PH1, PH5)`. Matching ignores case, repeated spaces,
+and underscores. PH codes describe the product's listed microbes.
+Matched taxa and their PH suffixes are bold in the stacked-bar legend;
+unmatched genus/species labels, Other, and Unknown use regular text.
+These annotations affect legend text only; Top-N ranking and abundances are
+unchanged. Phylum, unmatched taxa, Other, and Unknown keep their original labels.
+The microbes config is tracked separately by `targets`, so editing it
+invalidates stacked bars and the specific ANCOM-BC2 branch, alongside the
+mapping targets.
+
+Run `targets::tar_make()` to regenerate outdated outputs at the configured
+resolution, or `targets::tar_make(names = gold_relabund_tree)` for stacked bars
+only. The current ANCOM-BC2 target combines fitting and plotting, so rebuilding
+all figures also reruns that analysis when its plot dependencies change.
+
 New data = drop the metadata workbook and EPI2ME HTML reports into
 `data/source/` and re-run `tar_make()`.
 Nothing is merged by hand; the pipeline compiles by barcode string.
@@ -220,6 +268,35 @@ per-kebun statistical methods and cutoffs are reused for these pooled temporal
 comparisons. The cohort/field gate still applies; `da.fields`, when set,
 further limits the ANCOM-BC2 pool to the union of the selected groups' members.
 Existing analysis summary CSVs include the additional rows as `field = Pooled`.
+
+The additional `Differential_Abundance_Temporal_Specific` analysis first
+filters each processed raw-count matrix to taxa matching `config/microbes.yaml`,
+then fits separate ANCOM-BC2 models on those counts. Genus names match the
+`Genus` mapping; species use exact names plus genus-wide `sp.` entries from
+`Species`. Selecting a genus does not automatically select every species
+unless that genus also has an `sp.` entry. Cohorts, original/combined kebun,
+pooled groups, time contrasts, sensitivity checks, and significance thresholds
+follow the regular temporal analysis settings.
+
+These outputs are saved under
+`Results/<cohort>/Differential_Abundance_Temporal_Specific/<kebun-or-Pooled>/`,
+with pairwise CSVs/dumbbells and trajectory CSVs/PNGs at genus and species
+levels. Existing full-community results stay in their original directory.
+Samples with zero matching reads are omitted before testing replication;
+comparisons with insufficient samples or fewer than two nonzero taxa get
+explicit skip statuses and placeholder plots. The original sample-QC depth
+cutoff is not reapplied to the restricted microbe subset.
+
+Audit files in `Results/analysis/` are `da_specific_taxa.csv` (matched taxa,
+product codes and cohort counts), `da_specific_samples.csv` (target-read depth
+per sample, before per-group replication checks), `da_specific_temporal_summary.csv`,
+and `da_specific_trajectory_summary.csv`. These are refitted subset models;
+their effect estimates and BH-adjusted values may differ from the full-community
+analysis. To run only this branch:
+
+```r
+targets::tar_make(names = gold_temporal_da_specific_files)
+```
 
 To build these outputs with the existing targets:
 

@@ -219,7 +219,7 @@ distinct_taxon_colours <- function(n) {
 }
 
 plot_stacked_bar <- function(plot_df, rank, title, out_path, all_ferts = NULL,
-                             style = NULL) {
+                             style = NULL, microbes = load_microbes_mapping()) {
   if (nrow(plot_df) == 0) return(NA_character_)
   # fixed fertilizer x-axis if provided
   if (!is.null(all_ferts))
@@ -234,6 +234,15 @@ plot_stacked_bar <- function(plot_df, rank, title, out_path, all_ferts = NULL,
   real <- setdiff(ord_desc, c("Other", "Unknown"))
   bottom <- intersect(c("Other", "Unknown"), ord_desc)
   legend_levels <- c(real, bottom)
+  legend_labels <- stackbar_microbe_labels(legend_levels, rank, microbes)
+  matched <- unname(legend_labels) != legend_levels
+  # Plotmath string literals preserve punctuation/underscores in taxon names.
+  # Bold only catalog matches, including their product-code suffixes.
+  legend_display <- if (any(matched)) {
+    as.expression(lapply(seq_along(legend_labels), function(i) {
+      if (matched[i]) call("bold", legend_labels[[i]]) else legend_labels[[i]]
+    }))
+  } else legend_labels
   plot_df$taxon <- factor(plot_df$taxon, levels = legend_levels)
 
   n_tax <- length(legend_levels)
@@ -246,7 +255,7 @@ plot_stacked_bar <- function(plot_df, rank, title, out_path, all_ferts = NULL,
     ggplot2::geom_col(width = .8, colour = "grey30", linewidth = .1) +
     ggplot2::scale_x_discrete(drop = FALSE) +
     ggplot2::scale_fill_manual(values = pal, name = stringr::str_to_title(rank),
-                               breaks = legend_levels) +
+                               breaks = legend_levels, labels = legend_display) +
     ggplot2::scale_y_continuous(labels = scales::percent_format(),
                                 expand = ggplot2::expansion(c(0, .02))) +
     # coord_cartesian, NOT scale_y_continuous(limits=...): for a STACKED bar,
@@ -264,7 +273,8 @@ plot_stacked_bar <- function(plot_df, rank, title, out_path, all_ferts = NULL,
     ggplot2::theme(panel.grid = ggplot2::element_blank(),
                    plot.title = ggplot2::element_text(face = "bold"),
                    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),
-                   legend.text = ggplot2::element_text(size = 8))
+                   legend.text = ggplot2::element_text(size = 8,
+                     face = if (rank %in% c("genus", "species")) "plain" else NULL))
   # long legends (e.g. Top-100): smaller keys, 25 entries per column, taller
   # and wider figure
   legend_cols <- ceiling(n_tax / 25)
@@ -272,10 +282,13 @@ plot_stacked_bar <- function(plot_df, rank, title, out_path, all_ferts = NULL,
     p <- p + ggplot2::guides(fill = ggplot2::guide_legend(ncol = legend_cols)) +
       ggplot2::theme(legend.key.size = ggplot2::unit(0.38, "cm"))
   n_tp <- dplyr::n_distinct(plot_df$timepoint)
-  ggplot2::ggsave(out_path, p,
-                  width = max(7, 2.6 * n_tp) + 2.4 * (legend_cols - 1),
-                  height = if (n_tax > 20) 8 else 6, dpi = 200,
-                  limitsize = FALSE)
+  # Allow room for product suffixes in every legend column at the existing
+  # font size; long Top-200 legends should not squeeze the plotting panels.
+  suffix_width <- max(nchar(legend_labels) - nchar(legend_levels)) * 0.045
+  save_plot_png(out_path, p,
+                  width = max(7, 2.6 * n_tp) + 2.4 * (legend_cols - 1) +
+                    suffix_width * legend_cols,
+                  height = if (n_tax > 20) 8 else 6, limitsize = FALSE, style = style)
   out_path
 }
 

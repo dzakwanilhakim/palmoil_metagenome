@@ -10,10 +10,10 @@
 #
 #   Outputs per universe:
 #     cooccurrence/global/
-#       network_hubs.jpg, heatmap.png, keystone_active10.csv,
+#       network_hubs.png, heatmap.png, keystone_active10.csv,
 #       volcano_genus/species, dumbbell_genus.png, dumbbell_species.png
 #     cooccurrence/per_field/<field>/
-#       network_hubs.jpg, heatmap.png, keystone_top10.csv
+#       network_hubs.png, heatmap.png, keystone_top10.csv
 #     cooccurrence/per_fertilizer/<fert>/
 #       (same)
 # =============================================================================
@@ -145,11 +145,11 @@ build_network <- function(clr_mat, group_label,
       plot.subtitle = ggplot2::element_text(size = 8, colour = "grey40"),
       legend.position = "right")
 
-  # cap canvas: ragg max is 50000px; at 180dpi keep well under (<= ~40in)
+  # Cap physical canvas size; PNG pixel dimensions follow export.dpi.
   w <- min(40, max(9, 1.2 + 0.28 * n_nodes))
   h <- min(40, max(7, 0.9 + 0.25 * n_nodes))
-  ok <- tryCatch({ ggplot2::ggsave(out_path, p, width = w, height = h,
-                  dpi = 150, limitsize = FALSE); TRUE },
+  ok <- tryCatch({ save_plot_png(out_path, p, width = w, height = h,
+                  limitsize = FALSE); TRUE },
                   error = function(e) { message("  network plot error: ",
                   conditionMessage(e)); FALSE })
   if (ok && file.exists(out_path)) out_path else NA_character_
@@ -193,19 +193,21 @@ plot_corr_heatmap <- function(g, title, out_path, max_nodes = 60) {
   px_h <- min(8000, max(700, cell_px * length(nodes) + 200))
 
   ok <- tryCatch({
-    grDevices::png(out_path, width = px_w, height = px_h, res = 130)
-    pheatmap::pheatmap(
-      adj, main = title,
-      fontsize = max(5, min(9, 600 %/% length(nodes))),
-      color = grDevices::colorRampPalette(c("#E74C3C","white","#27AE60"))(100),
-      breaks = seq(-1, 1, length.out = 101),
-      treeheight_row = 18, treeheight_col = 18,
-      border_color = NA, silent = TRUE)
-    grDevices::dev.off()
+    save_base_plot_png(out_path, width = px_w / 130,
+                       height = px_h / 130, draw = function() {
+      heatmap <- pheatmap::pheatmap(
+        adj, main = title,
+        fontsize = max(5, min(9, 600 %/% length(nodes))),
+        color = grDevices::colorRampPalette(c("#E74C3C","white","#27AE60"))(100),
+        breaks = seq(-1, 1, length.out = 101),
+        treeheight_row = 18, treeheight_col = 18,
+        border_color = NA, silent = TRUE)
+      grid::grid.newpage()
+      grid::grid.draw(heatmap$gtable)
+    })
     TRUE
   }, error = function(e) {
     message("  heatmap error: ", conditionMessage(e))
-    if (grDevices::dev.cur() > 1) grDevices::dev.off()
     FALSE
   })
 
@@ -297,7 +299,7 @@ active_keystones <- function(g, clr_mat, meta,
 #   meta    : metadata for those samples (id_sampel, timepoint, ...)
 #   rank    : "genus" or "species"  -> used for filenames + titles
 # Produces (prefixed by rank):
-#   <rank>_network_hubs.jpg, <rank>_heatmap.png,
+#   <rank>_network_hubs.png, <rank>_heatmap.png,
 #   keystone_<rank>_active10.csv (topology x DA intersection),
 #   volcano_<rank>_T0_vs_T1.png (+csv), dumbbell_<rank>.png
 # Returns list(written, keystones).
@@ -319,7 +321,7 @@ run_rank_keystone <- function(clr_sub, meta, rank, leaf, tag,
 
   # hub network (green=+ / red=- edges)
   w <- plot_network_hubs(g, paste0(tag, " | ", rank, " hub network"),
-                          file.path(leaf, paste0(rank, "_network_hubs.jpg")))
+                          file.path(leaf, paste0(rank, "_network_hubs.png")))
   if (!is.na(w)) written <- c(written, w)
 
   # correlation heatmap (top hubs)
@@ -521,7 +523,7 @@ species_clr_for_ids <- function(species_long, ids, marker, stage) {
     ggplot2::theme_bw(base_size = 11) +
     ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 10))
 
-  ok <- tryCatch({ ggplot2::ggsave(out_path, p, width = 7, height = 5.5, dpi = 170); TRUE },
+  ok <- tryCatch({ save_plot_png(out_path, p, width = 7, height = 5.5); TRUE },
                   error = function(e) { message("  volcano error: ",
                   conditionMessage(e)); FALSE })
   if (ok && file.exists(out_path)) out_path else NA_character_
@@ -623,9 +625,9 @@ volcano_for_subset <- function(clr_mat, meta, rank_label, leaf,
         face = if (rank_label == "Species") "italic" else "plain", size = 9))
 
   ok <- tryCatch({
-    ggplot2::ggsave(out_path, p, width = 8.5,
+    save_plot_png(out_path, p, width = 8.5,
                     height = max(4, 0.45 * dplyr::n_distinct(long_df$taxon) + 1.5),
-                    dpi = 170, limitsize = FALSE); TRUE },
+                    limitsize = FALSE); TRUE },
     error = function(e){ message("  dumbbell error: ", conditionMessage(e)); FALSE })
   if (ok && file.exists(out_path)) out_path else NA_character_
 }

@@ -29,7 +29,8 @@ gold_field_count_grid <- function(universe_lookup, stage, field) {
 }
 
 build_gold_count_tables <- function(gold_universe_lookup_16s, gold_universe_lookup_its,
-                                    combined_kebun = NULL, root = "Results") {
+                                    combined_kebun = NULL, root = "Results",
+                                    style = load_plot_style()) {
   lookups <- list("16S" = gold_universe_lookup_16s, "ITS" = gold_universe_lookup_its)
   written <- character(0)
 
@@ -62,7 +63,7 @@ build_gold_count_tables <- function(gold_universe_lookup_16s, gold_universe_look
           render_count_png(grid,
             title = paste0(ucode, " — ", fld, " — replicate counts (gold, HIGH PASS)"),
             subtitle = "Clean biological replicates per Kode Pupuk x Waktu",
-            out_path = out),
+            out_path = out, style = style),
           error = function(e) { message("count table failed for ", fld, ": ",
                                         conditionMessage(e)); NA_character_ })
         if (!is.na(w)) written <- c(written, w)

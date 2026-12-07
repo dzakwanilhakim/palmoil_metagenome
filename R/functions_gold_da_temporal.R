@@ -134,6 +134,7 @@ consecutive_time_pairs <- function(timepoints) {
 }
 
 .temporal_phyloseq <- function(processed_mat, meta, time_levels) {
+  if (nrow(processed_mat) == 0) return(NULL)
   sample_cols <- .processed_matrix_sample_columns(processed_mat)
   keep <- intersect(sample_cols, meta$`Sample alias`)
   meta <- meta[match(keep, meta$`Sample alias`), , drop = FALSE]
@@ -147,6 +148,9 @@ consecutive_time_pairs <- function(timepoints) {
   taxa[missing_taxa] <- paste0("Unknown_taxon_", which(missing_taxa))
   otu <- rowsum(otu, group = taxa, reorder = FALSE)
   otu <- otu[rowSums(otu) > 0, , drop = FALSE]
+  # Filtering to a small target set can leave fewer than two represented
+  # taxa. Return a skip before phyloseq's constructor rejects an empty OTU.
+  if (nrow(otu) < 2) return(NULL)
 
   meta$waktu <- factor(as.character(meta$waktu), levels = time_levels)
   samp <- as.data.frame(meta)
@@ -239,13 +243,21 @@ consecutive_time_pairs <- function(timepoints) {
                                      field, field_members, rank, pairs, cutoff,
                                      min_samples, pseudo_sensitivity, n_cl,
                                      initial_vs_final = TRUE, global_test = TRUE,
-                                     max_taxa_trajectory = 20L) {
+                                     max_taxa_trajectory = 20L,
+                                     drop_zero_samples = FALSE) {
   cohort <- paste0(marker, "_", stage)
   sample_cols <- .processed_matrix_sample_columns(processed_mat)
   meta <- lookup |>
     dplyr::filter(stage == !!stage, .data$field %in% field_members,
                   `Sample alias` %in% sample_cols) |>
     dplyr::mutate(field = !!field)
+  if (isTRUE(drop_zero_samples)) {
+    ids <- meta$`Sample alias`
+    depth <- if (nrow(processed_mat) && length(ids))
+      colSums(as.matrix(processed_mat[, ids, drop = FALSE]), na.rm = TRUE) else
+      stats::setNames(rep(0, length(ids)), ids)
+    meta <- meta[depth[ids] > 0, , drop = FALSE]
+  }
   counts <- table(as.character(meta$waktu))
   pairs <- dplyr::mutate(pairs, comparison = "consecutive")
   if (isTRUE(initial_vs_final))
@@ -266,8 +278,13 @@ consecutive_time_pairs <- function(timepoints) {
     function(earlier, later, n_earlier, n_later, ...) {
       .temporal_status_result(
         cohort, marker, stage, field, rank, earlier, later,
-        n_earlier, n_later, "skipped_insufficient_replication",
-        paste0("Requires >=", min_samples, " samples at each timepoint"))
+        n_earlier, n_later,
+        if (isTRUE(drop_zero_samples) && nrow(processed_mat) == 0)
+          "skipped_no_matching_taxa" else "skipped_insufficient_replication",
+        if (isTRUE(drop_zero_samples) && nrow(processed_mat) == 0)
+          "No processed taxa match config/microbes.yaml at this rank" else
+          paste0("Requires >=", min_samples, " samples at each timepoint",
+                 if (isTRUE(drop_zero_samples)) " with matching microbe counts > 0" else ""))
     })
 
   usable_pairs <- dplyr::filter(pair_counts, usable)
@@ -278,7 +295,7 @@ consecutive_time_pairs <- function(timepoints) {
   model_meta <- dplyr::filter(meta, waktu %in% model_times)
   ps <- .temporal_phyloseq(processed_mat, model_meta, model_times)
 
-  if (phyloseq::ntaxa(ps) < 2) {
+  if (is.null(ps) || phyloseq::ntaxa(ps) < 2) {
     failed <- purrr::pmap_dfr(usable_pairs, function(earlier, later, n_earlier,
                                                      n_later, ...) {
       .temporal_status_result(
@@ -354,7 +371,9 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
   title <- paste0(first$cohort, " — ", first$field, " — ",
                   stringr::str_to_title(first$rank), " — ", first$contrast)
   subtitle <- paste0("ANCOM-BC2 temporal DA; all fertilizers pooled within kebun; ",
-                     "BH q < ", cutoff)
+                     "BH q < ", cutoff,
+                     if ("analysis_scope" %in% names(result))
+                       paste0("; ", first$analysis_scope) else "")
 
   if (nrow(sig) == 0) {
     reason <- if (any(result$status == "ok"))
@@ -384,15 +403,18 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
       gold_plot_theme(style) + ggplot2::theme(legend.position = "bottom")
   }
 
-  ggplot2::ggsave(out_path, p, width = 10,
+  save_plot_png(out_path, p, width = 10,
                   height = max(5, min(16, 0.34 * max(1, nrow(sig)) + 3)),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 
-.write_temporal_pair <- function(result, cutoff, max_taxa, style, root) {
+.write_temporal_pair <- function(result, cutoff, max_taxa, style, root,
+                                  analysis_subdir = "Differential_Abundance_Temporal") {
+  if (analysis_subdir == "Differential_Abundance_Temporal_Specific")
+    result$analysis_scope <- "Configured microbes only (filtered before fitting)"
   first <- result[1, , drop = FALSE]
-  leaf <- file.path(root, first$cohort, "Differential_Abundance_Temporal",
+  leaf <- file.path(root, first$cohort, analysis_subdir,
                     .safe_da_path(first$field),
                     paste0(.safe_da_path(first$earlier), "_vs_",
                            .safe_da_path(first$later)), first$rank)
@@ -431,7 +453,7 @@ plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff
   d <- dplyr::filter(d, !is.na(trajectory_rank), is.finite(value))
   if (nrow(d) == 0) {
     p <- .da_placeholder_plot(empty_note, title, subtitle, style)
-    ggplot2::ggsave(out_path, p, width = 12, height = 5, dpi = 200)
+    save_plot_png(out_path, p, width = 12, height = 5, style = style)
     return(out_path)
   }
 
@@ -478,9 +500,9 @@ plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff
     ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = y_label) +
     gold_plot_theme(style) + ggplot2::theme(legend.position = "bottom")
 
-  ggplot2::ggsave(out_path, p, width = 12,
+  save_plot_png(out_path, p, width = 12,
                   height = max(6, min(12, 0.25 * nlevels(d$label) + 4)),
-                  dpi = 200, limitsize = FALSE)
+                  limitsize = FALSE, style = style)
   out_path
 }
 
@@ -496,15 +518,20 @@ plot_temporal_da_trajectory <- function(trajectory, cutoff, max_taxa,
                       " taxa: significant first (global, then vs ", first$reference,
                       "), then max |LFC|; nonsignificant taxa included;",
                       " point size shows significance vs ", first$reference,
-                      " (BH q < ", cutoff, ")"),
+                      " (BH q < ", cutoff, ")",
+                      if ("analysis_scope" %in% names(trajectory))
+                        paste0("; ", first$analysis_scope) else ""),
     y_label = paste0("Log fold change vs ", first$reference),
     reference = first$reference, cutoff = cutoff,
     empty_note = "No taxa with finite trajectory estimates", style = style, out_path = out_path)
 }
 
-.write_temporal_trajectory <- function(trajectory, cutoff, max_taxa, style, root) {
+.write_temporal_trajectory <- function(trajectory, cutoff, max_taxa, style, root,
+                                        analysis_subdir = "Differential_Abundance_Temporal") {
+  if (analysis_subdir == "Differential_Abundance_Temporal_Specific")
+    trajectory$analysis_scope <- "Configured microbes only (filtered before fitting)"
   first <- trajectory[1, , drop = FALSE]
-  leaf <- file.path(root, first$cohort, "Differential_Abundance_Temporal",
+  leaf <- file.path(root, first$cohort, analysis_subdir,
                     .safe_da_path(first$field),
                     paste0("Trajectory_", .safe_da_path(first$reference), "_to_",
                            .safe_da_path(first$final)), first$rank)
@@ -538,7 +565,9 @@ build_gold_temporal_da <- function(gold_processed_matrix_16s_genus,
                                    gold_universe_lookup_its,
                                    analysis_thresholds,
                                    style = load_plot_style(), root = "Results",
-                                   combined_kebun = NULL) {
+                                   combined_kebun = NULL,
+                                   analysis_subdir = "Differential_Abundance_Temporal",
+                                   summary_prefix = "da", drop_zero_samples = FALSE) {
   da_cfg <- analysis_thresholds$da
   cutoff <- as.numeric(.da_cfg(da_cfg$adj_pval_cutoff, 0.05))
   min_samples <- as.integer(.da_cfg(da_cfg$min_samples_per_timepoint, 2L))
@@ -606,21 +635,22 @@ build_gold_temporal_da <- function(gold_processed_matrix_16s_genus,
           spec$matrix, spec$lookup, spec$marker, st, fld, members,
           spec$rank, pairs,
           cutoff, min_samples, pseudo_sensitivity, n_cl,
-          initial_vs_final, global_test, max_taxa_traj)
+          initial_vs_final, global_test, max_taxa_traj, drop_zero_samples)
         field_pairs <- dplyr::distinct(run$result, comparison, earlier, later) |>
           dplyr::arrange(comparison != "consecutive", earlier)
         for (pair_i in seq_len(nrow(field_pairs))) {
           pair_result <- dplyr::filter(
             run$result, earlier == field_pairs$earlier[[pair_i]],
             later == field_pairs$later[[pair_i]])
-          output <- .write_temporal_pair(pair_result, cutoff, max_taxa, style, root)
+          output <- .write_temporal_pair(pair_result, cutoff, max_taxa, style, root,
+                                          analysis_subdir)
           idx <- idx + 1L
           written <- c(written, output$files)
           summaries[[idx]] <- output$summary
         }
         if (!is.null(run$trajectory) && nrow(run$trajectory) > 0) {
           traj <- .write_temporal_trajectory(run$trajectory, cutoff, max_taxa_traj,
-                                             style, root)
+                                             style, root, analysis_subdir)
           written <- c(written, traj$files)
           traj_summaries[[length(traj_summaries) + 1L]] <- traj$summary
         }
@@ -629,11 +659,26 @@ build_gold_temporal_da <- function(gold_processed_matrix_16s_genus,
   }
 
   summary_tbl <- dplyr::bind_rows(summaries)
-  summary_path <- file.path(root, "analysis", "da_temporal_summary.csv")
+  if (nrow(summary_tbl) == 0)
+    summary_tbl <- tibble::tibble(
+      cohort = character(), marker = character(), stage = character(),
+      field = character(), rank = character(), comparison = character(),
+      earlier = character(), later = character(), contrast = character(),
+      n_earlier = integer(), n_later = integer(), status = character(), note = character(),
+      taxa_tested = integer(), significant_taxa = integer(),
+      all_taxa_csv = character(), significant_csv = character(), dumbbell_plot = character())
+  summary_path <- file.path(root, "analysis", paste0(summary_prefix, "_temporal_summary.csv"))
   dir.create(dirname(summary_path), recursive = TRUE, showWarnings = FALSE)
   readr::write_csv(summary_tbl, summary_path)
   traj_tbl <- dplyr::bind_rows(traj_summaries)
-  traj_path <- file.path(root, "analysis", "da_trajectory_summary.csv")
+  if (nrow(traj_tbl) == 0)
+    traj_tbl <- tibble::tibble(
+      cohort = character(), marker = character(), stage = character(),
+      field = character(), rank = character(), reference = character(), final = character(),
+      timepoints = character(), taxa_tested = integer(), global_significant_taxa = integer(),
+      taxa_plotted = integer(), all_taxa_csv = character(), top_taxa_csv = character(),
+      trajectory_plot = character())
+  traj_path <- file.path(root, "analysis", paste0(summary_prefix, "_trajectory_summary.csv"))
   readr::write_csv(traj_tbl, traj_path)
   written <- c(written, summary_path, traj_path)
   message("Temporal DA complete: ", nrow(summary_tbl), " field/rank/time comparisons, ",

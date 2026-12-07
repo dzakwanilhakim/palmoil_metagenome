@@ -61,7 +61,7 @@ plot_alpha_shannon <- function(alpha_df, style = load_plot_style(),
     gold_plot_theme(style) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
 
-  ggplot2::ggsave(out_path, p, width = 12, height = 10, dpi = 200, limitsize = FALSE)
+  save_plot_png(out_path, p, width = 12, height = 10, limitsize = FALSE, style = style)
   message("Wrote ", out_path)
   out_path
 }
