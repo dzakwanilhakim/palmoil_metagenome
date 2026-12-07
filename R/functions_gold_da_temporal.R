@@ -360,13 +360,16 @@ consecutive_time_pairs <- function(timepoints) {
 }
 
 plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
-                                      style = load_plot_style(), out_path) {
+                                      style = load_plot_style(), out_path,
+                                      microbes = NULL) {
   dir.create(dirname(out_path), showWarnings = FALSE, recursive = TRUE)
   first <- result[1, , drop = FALSE]
   sig <- result |>
     dplyr::filter(status == "ok", significant, !is.na(taxon), is.finite(lfc)) |>
     dplyr::arrange(dplyr::desc(abs(lfc))) |>
     dplyr::slice_head(n = max_taxa)
+  taxon_labels <- if (!is.null(microbes))
+    stackbar_microbe_labels(unique(sig$taxon), first$rank, microbes) else NULL
 
   title <- paste0(first$cohort, " — ", first$field, " — ",
                   stringr::str_to_title(first$rank), " — ", first$contrast)
@@ -396,6 +399,7 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
                                          colour = direction), linewidth = 1) +
       ggplot2::geom_point(ggplot2::aes(x = 0), colour = "grey45", size = 2) +
       ggplot2::geom_point(ggplot2::aes(x = lfc, colour = direction), size = 3) +
+      { if (!is.null(taxon_labels)) ggplot2::scale_y_discrete(labels = taxon_labels) } +
       ggplot2::scale_colour_manual(values = pal, name = NULL) +
       ggplot2::labs(title = title, subtitle = subtitle,
                     x = paste0("Log fold change (", first$later,
@@ -403,16 +407,22 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
       gold_plot_theme(style) + ggplot2::theme(legend.position = "bottom")
   }
 
-  save_plot_png(out_path, p, width = 10,
+  suffix_width <- if (length(taxon_labels))
+    max(nchar(taxon_labels) - nchar(names(taxon_labels))) * 0.05 else 0
+  save_plot_png(out_path, p, width = 10 + suffix_width,
                   height = max(5, min(16, 0.34 * max(1, nrow(sig)) + 3)),
                   limitsize = FALSE, style = style)
   out_path
 }
 
 .write_temporal_pair <- function(result, cutoff, max_taxa, style, root,
-                                  analysis_subdir = "Differential_Abundance_Temporal") {
-  if (analysis_subdir == "Differential_Abundance_Temporal_Specific")
+                                  analysis_subdir = "Differential_Abundance_Temporal",
+                                  microbes = NULL) {
+  specific <- analysis_subdir == "Differential_Abundance_Temporal_Specific"
+  if (specific) {
     result$analysis_scope <- "Configured microbes only (filtered before fitting)"
+    if (is.null(microbes)) microbes <- load_microbes_mapping()
+  }
   first <- result[1, , drop = FALSE]
   leaf <- file.path(root, first$cohort, analysis_subdir,
                     .safe_da_path(first$field),
@@ -425,7 +435,8 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
   plot_path <- file.path(leaf, "dumbbell.png")
   readr::write_csv(result, all_csv)
   readr::write_csv(dplyr::filter(result, status == "ok", significant), sig_csv)
-  plot_temporal_da_dumbbell(result, cutoff, max_taxa, style, plot_path)
+  plot_temporal_da_dumbbell(result, cutoff, max_taxa, style, plot_path,
+                             microbes = if (specific) microbes else NULL)
 
   summary <- first |>
     dplyr::select(cohort, marker, stage, field, rank, comparison, earlier, later,
@@ -447,7 +458,8 @@ plot_temporal_da_dumbbell <- function(result, cutoff, max_taxa,
 #   fill = timepoint (same palette as everywhere else), large point = BH
 #   significant vs the reference at that timepoint.
 plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff,
-                                  empty_note, style = load_plot_style(), out_path) {
+                                  empty_note, style = load_plot_style(), out_path,
+                                  taxon_labels = NULL) {
   dir.create(dirname(out_path), showWarnings = FALSE, recursive = TRUE)
   subtitle <- stringr::str_wrap(subtitle, width = 95)
   d <- dplyr::filter(d, !is.na(trajectory_rank), is.finite(value))
@@ -467,6 +479,11 @@ plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff
                                significant_vs_ref ~ sig_lab,
                                TRUE ~ "Not significant"))
   ends <- dplyr::filter(d, time_order == max(time_order))
+  ends$display_label <- as.character(ends$label)
+  if (!is.null(taxon_labels))
+    ends$display_label <- dplyr::coalesce(
+      unname(taxon_labels[ends$display_label]), ends$display_label)
+  suffix_width <- max(nchar(ends$display_label) - nchar(as.character(ends$label))) * 0.05
   line_pal <- stats::setNames(grDevices::hcl.colors(nlevels(d$label), "Dark 3"),
                               levels(d$label))
   time_pal <- waktu_palette()
@@ -481,7 +498,7 @@ plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff
     ggplot2::geom_point(ggplot2::aes(fill = waktu, size = point), shape = 21,
                         colour = "grey20", stroke = 0.6) +
     ggrepel::geom_text_repel(
-      data = ends, ggplot2::aes(label = label, colour = label), size = 3, hjust = 0,
+      data = ends, ggplot2::aes(label = display_label, colour = label), size = 3, hjust = 0,
       direction = "y", nudge_x = 0.2, xlim = c(nrow(times) + 0.15, NA),
       min.segment.length = 0, segment.colour = "grey70", show.legend = FALSE) +
     ggplot2::scale_colour_manual(values = line_pal, guide = "none") +
@@ -500,15 +517,18 @@ plot_trajectory_panel <- function(d, title, subtitle, y_label, reference, cutoff
     ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = y_label) +
     gold_plot_theme(style) + ggplot2::theme(legend.position = "bottom")
 
-  save_plot_png(out_path, p, width = 12,
+  save_plot_png(out_path, p, width = 12 + suffix_width,
                   height = max(6, min(12, 0.25 * nlevels(d$label) + 4)),
                   limitsize = FALSE, style = style)
   out_path
 }
 
 plot_temporal_da_trajectory <- function(trajectory, cutoff, max_taxa,
-                                        style = load_plot_style(), out_path) {
+                                        style = load_plot_style(), out_path,
+                                        microbes = NULL) {
   first <- trajectory[1, , drop = FALSE]
+  taxon_labels <- if (!is.null(microbes))
+    stackbar_microbe_labels(unique(trajectory$taxon), first$rank, microbes) else NULL
   plot_trajectory_panel(
     dplyr::rename(trajectory, label = taxon, value = lfc),
     title = paste0(first$cohort, " — ", first$field, " — ",
@@ -523,13 +543,18 @@ plot_temporal_da_trajectory <- function(trajectory, cutoff, max_taxa,
                         paste0("; ", first$analysis_scope) else ""),
     y_label = paste0("Log fold change vs ", first$reference),
     reference = first$reference, cutoff = cutoff,
-    empty_note = "No taxa with finite trajectory estimates", style = style, out_path = out_path)
+    empty_note = "No taxa with finite trajectory estimates", style = style, out_path = out_path,
+    taxon_labels = taxon_labels)
 }
 
 .write_temporal_trajectory <- function(trajectory, cutoff, max_taxa, style, root,
-                                        analysis_subdir = "Differential_Abundance_Temporal") {
-  if (analysis_subdir == "Differential_Abundance_Temporal_Specific")
+                                        analysis_subdir = "Differential_Abundance_Temporal",
+                                        microbes = NULL) {
+  specific <- analysis_subdir == "Differential_Abundance_Temporal_Specific"
+  if (specific) {
     trajectory$analysis_scope <- "Configured microbes only (filtered before fitting)"
+    if (is.null(microbes)) microbes <- load_microbes_mapping()
+  }
   first <- trajectory[1, , drop = FALSE]
   leaf <- file.path(root, first$cohort, analysis_subdir,
                     .safe_da_path(first$field),
@@ -542,7 +567,8 @@ plot_temporal_da_trajectory <- function(trajectory, cutoff, max_taxa,
   plot_path <- file.path(leaf, "trajectory.png")
   readr::write_csv(trajectory, all_csv)
   readr::write_csv(dplyr::filter(trajectory, !is.na(trajectory_rank)), top_csv)
-  plot_temporal_da_trajectory(trajectory, cutoff, max_taxa, style, plot_path)
+  plot_temporal_da_trajectory(trajectory, cutoff, max_taxa, style, plot_path,
+                               microbes = if (specific) microbes else NULL)
 
   times <- dplyr::distinct(trajectory, time_order, waktu, n) |> dplyr::arrange(time_order)
   per_taxon <- dplyr::distinct(trajectory, taxon, global_significant, trajectory_rank)
@@ -567,7 +593,8 @@ build_gold_temporal_da <- function(gold_processed_matrix_16s_genus,
                                    style = load_plot_style(), root = "Results",
                                    combined_kebun = NULL,
                                    analysis_subdir = "Differential_Abundance_Temporal",
-                                   summary_prefix = "da", drop_zero_samples = FALSE) {
+                                   summary_prefix = "da", drop_zero_samples = FALSE,
+                                   microbes = NULL) {
   da_cfg <- analysis_thresholds$da
   cutoff <- as.numeric(.da_cfg(da_cfg$adj_pval_cutoff, 0.05))
   min_samples <- as.integer(.da_cfg(da_cfg$min_samples_per_timepoint, 2L))
@@ -643,14 +670,14 @@ build_gold_temporal_da <- function(gold_processed_matrix_16s_genus,
             run$result, earlier == field_pairs$earlier[[pair_i]],
             later == field_pairs$later[[pair_i]])
           output <- .write_temporal_pair(pair_result, cutoff, max_taxa, style, root,
-                                          analysis_subdir)
+                                          analysis_subdir, microbes)
           idx <- idx + 1L
           written <- c(written, output$files)
           summaries[[idx]] <- output$summary
         }
         if (!is.null(run$trajectory) && nrow(run$trajectory) > 0) {
           traj <- .write_temporal_trajectory(run$trajectory, cutoff, max_taxa_traj,
-                                             style, root, analysis_subdir)
+                                             style, root, analysis_subdir, microbes)
           written <- c(written, traj$files)
           traj_summaries[[length(traj_summaries) + 1L]] <- traj$summary
         }

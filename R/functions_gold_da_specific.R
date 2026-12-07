@@ -73,7 +73,7 @@ build_gold_temporal_da_specific <- function(gold_processed_matrix_16s_genus,
     specs[[3]]$matrix, specs[[4]]$matrix, gold_universe_lookup_its,
     analysis_thresholds, style, root, combined_kebun,
     analysis_subdir = "Differential_Abundance_Temporal_Specific",
-    summary_prefix = "da_specific", drop_zero_samples = TRUE)
+    summary_prefix = "da_specific", drop_zero_samples = TRUE, microbes = microbes)
   out$files <- unique(c(out$files, taxa_path, samples_path))
   out$taxa_audit_csv <- taxa_path
   out$sample_audit_csv <- samples_path

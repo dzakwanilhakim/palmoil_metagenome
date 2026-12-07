@@ -281,7 +281,11 @@ follow the regular temporal analysis settings.
 These outputs are saved under
 `Results/<cohort>/Differential_Abundance_Temporal_Specific/<kebun-or-Pooled>/`,
 with pairwise CSVs/dumbbells and trajectory CSVs/PNGs at genus and species
-levels. Existing full-community results stay in their original directory.
+levels. Specific-analysis dumbbell taxon labels and trajectory line labels
+include PH product suffixes, such as `Bacillus (PH1, PH4, PH5)` and
+`Aspergillus niger (PH2, PH3)`, using the same exact/`sp.` matching as stacked
+bars. CSV taxon names remain unchanged. Existing full-community results stay
+in their original directory.
 Samples with zero matching reads are omitted before testing replication;
 comparisons with insufficient samples or fewer than two nonzero taxa get
 explicit skip statuses and placeholder plots. The original sample-QC depth
